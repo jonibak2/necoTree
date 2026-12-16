@@ -1,0 +1,103 @@
+@font-face {
+  font-family: "Neco Kanji";
+  src: url("assets/kanji.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}
+
+:root { color-scheme: dark; background: #000; }
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+
+.scene {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+#neco { touch-action: pinch-zoom; }
+
+.profiles {
+  --size: clamp(44px, min(11.5cqh, 9.6cqw), 144px);
+  --upper: min(35cqw, 55cqh);
+  --middle: min(40cqw, 65cqh);
+  --lower: min(36cqw, 58cqh);
+}
+
+.profiles a {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: calc(var(--size) + 12px);
+  aspect-ratio: 1;
+  border-radius: 16%;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Dim only the rain beneath a mark, keeping the negative space legible. */
+.profiles a::before {
+  content: "";
+  position: absolute;
+  inset: -24%;
+  background: radial-gradient(closest-side, #000 28%, #000e 53%, transparent);
+  pointer-events: none;
+}
+
+.profiles img {
+  width: var(--size);
+  display: block;
+  filter: drop-shadow(0 0 5px var(--glow));
+  transition: transform .18s ease-out, filter .18s ease-out;
+}
+
+.ngplus    { --x: 50%; --y: 14.8%; --glow: #ff9a447d; }
+.github    { --x: calc(50% - var(--upper)); --y: 21%; --glow: #dfdcff56; }
+.tiktok    { --x: calc(50% + var(--upper)); --y: 21%; --glow: #ff548664; }
+.instagram { --x: calc(50% - var(--middle)); --y: 51%; --glow: #ff479479; }
+.steam     { --x: calc(50% + var(--middle)); --y: 51%; --glow: #3b94ff8c; }
+.spotify   { --x: calc(50% - var(--lower)); --y: 81%; --glow: #23ed8464; }
+.telegram  { --x: calc(50% + var(--lower)); --y: 81%; --glow: #25acff70; }
+
+@container (aspect-ratio > 1) {
+  .ngplus { --size: clamp(38px, 8.9cqh, 120px); }
+}
+
+@container (aspect-ratio <= 1) {
+  .profiles { --size: clamp(42px, min(16cqw, 9cqh), 110px); }
+  .github    { --x: 21%; --y: 9.5%; }
+  .ngplus    { --y: 7.5%; }
+  .tiktok    { --x: 79%; --y: 9.5%; }
+  .instagram { --x: 14%; --y: 90%; }
+  .steam     { --x: 38%; --y: 93%; }
+  .spotify   { --x: 62%; --y: 93%; }
+  .telegram  { --x: 86%; --y: 90%; }
+}
+
+@container (aspect-ratio < 1/2) {
+  .github, .tiktok { --y: 15%; }
+  .ngplus { --y: 11%; }
+  .instagram, .telegram { --y: 88%; }
+  .steam, .spotify { --y: 91%; }
+}
+
+.profiles a:focus-visible { outline: 2px dashed #fff; outline-offset: 3px; }
+
+@media (hover: hover) {
+  .profiles a:hover img {
+    filter: brightness(1.25) drop-shadow(0 0 10px var(--glow));
+    transform: scale(1.1);
+  }
+}
+
+.profiles a:active img { transform: scale(.94); }
+
+@media (prefers-reduced-motion: reduce) {
+  .profiles a img { transition: none; }
+  .profiles a:is(:hover, :active) img { transform: none; }
+}
