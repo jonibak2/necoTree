@@ -83,7 +83,8 @@
       canvas.setAttribute('aria-hidden', 'true');
       link.prepend(canvas);
       const main = link.classList.contains('ngplus');
-      const particles = Array.from({ length: main ? 214 : 148 }, (_, i) => ({
+      // Opposite glyphs share one trajectory and fade together to keep the light centered.
+      const pairs = Array.from({ length: main ? 107 : 74 }, (_, i) => ({
         angle: i * Math.PI * (3 - Math.sqrt(5)) + random() * .32,
         phase: random(),
         lifetime: 2.2 + 2.6 * random(),
@@ -94,7 +95,7 @@
         size: .127 + .078 * random(),
         strength: .53 + .47 * random()
       }));
-      halos.push({ ink: canvas.getContext('2d'), main, particles, phase: index * 2.18 });
+      halos.push({ ink: canvas.getContext('2d'), main, pairs, phase: index * 2.18 });
     });
   }
 
@@ -109,14 +110,14 @@
   }
 
   function paintHalos() {
-    for (const { ink, main, particles, phase } of halos) {
+    for (const { ink, main, pairs, phase } of halos) {
       const pulse = Math.sin(haloTime * (1.68 + .19 * Math.cos(phase)) + phase);
       const energy = main ? 1.49 + .29 * pulse : .84 + .19 * pulse;
       ink.clearRect(-1.5, -1.5, 3, 3);
       const radius = (main ? 1.42 : 1.28) + .075 * pulse;
       ink.globalAlpha = main ? .91 + .09 * pulse : energy * .72;
       ink.drawImage(glow, -radius, -radius, 2 * radius, 2 * radius);
-      for (const p of particles) {
+      for (const p of pairs) {
         const age = (haloTime / p.lifetime + p.phase) % 1;
         const r = p.start + p.distance * age ** 1.34;
         const angle = p.angle + phase + p.drift * age + .12 * haloTime;
@@ -124,9 +125,13 @@
         const opacity = Math.sin(Math.PI * age) ** 1.6 * twinkle * energy * p.strength;
         if (opacity < .018) continue;
         const size = p.size * (1.1 - .24 * age);
+        const x = r * Math.cos(angle);
+        const y = r * Math.sin(angle);
         ink.globalAlpha = Math.min(1, opacity);
         ink.drawImage(sprites, p.glyph * tileSize, 0, tileSize, tileSize,
-          r * Math.cos(angle) - size / 2, r * Math.sin(angle) - size / 2, size, size);
+          x - size / 2, y - size / 2, size, size);
+        ink.drawImage(sprites, p.glyph * tileSize, 0, tileSize, tileSize,
+          -x - size / 2, -y - size / 2, size, size);
       }
     }
   }
