@@ -7,20 +7,18 @@
   const scene = figure.getContext('2d');
   const still = document.createElement('canvas').getContext('2d');
   const eyeInk = document.createElement('canvas').getContext('2d');
-  const orbInk = document.createElement('canvas').getContext('2d');
+  const satellites = document.querySelectorAll('.satellite');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const art = window.necoArt;
   const font = '"Neco Kanji", "Yu Gothic", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "MS Gothic", sans-serif';
   const cell = 18;
-  const orbRadiusCells = 10;
   const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+/';
   const signature = 'g00fyjonathan';
   const rainGlyphs = '夢月猫雨銀花輝金神光流星闇夜影電恋魂桃空蝶花白鏡瞳雲紅雷桜愛幻楽無';
   const skyGlyphs = '一星光月空天流夜輪';
-  const eyeGlyphs = '白目朱光星輪映晶瞳夢鏡';
 
   let width, height, pixelRatio, artSide, artLeft, artTop, frame;
-  let orbitX, orbitY, orbitWidth, orbitHeight, orbRadius;
+  let orbitX, orbitY, orbitWidth, orbitHeight;
   let streaks = [];
   const irisInk = document.createElement('canvas');
   let eyeTop;
@@ -39,6 +37,98 @@
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     context.textAlign = 'center';
     context.textBaseline = 'middle';
+  }
+
+  const halos = [];
+  const motes = '天羽猫星夢虹光雨炎晶金白神月火雪輪空紅風月花夜鏡雲光天星';
+  const sprites = document.createElement('canvas');
+  const glow = document.createElement('canvas');
+  const tileSize = 72;
+  const turn = 2 * Math.PI;
+  let haloTime = 0;
+
+  function prepareHalos() {
+    // Cache the soft light and each luminous glyph once, after the font loads.
+    glow.width = glow.height = 384;
+    const haze = glow.getContext('2d');
+    const light = haze.createRadialGradient(192, 192, 0, 192, 192, 192);
+    light.addColorStop(0, '#e893310a');
+    light.addColorStop(.23, '#ffbe5634');
+    light.addColorStop(.34, '#ffce6259');
+    light.addColorStop(.48, '#ffb73c3b');
+    light.addColorStop(.69, '#f58b1518');
+    light.addColorStop(1, '#e66f0000');
+    haze.fillStyle = light;
+    haze.fillRect(0, 0, 384, 384);
+
+    sprites.width = tileSize * motes.length;
+    sprites.height = tileSize;
+    const ink = sprites.getContext('2d');
+    ink.font = '800 29px ' + font;
+    ink.textAlign = 'center';
+    ink.textBaseline = 'middle';
+    ink.shadowColor = '#ffb333bc';
+    ink.shadowBlur = 9;
+    for (let i = 0; i < motes.length; i++) {
+      ink.fillStyle = ['#ffd374', '#fff1af', '#ffbd4d', '#fff9d6'][i % 4];
+      ink.fillText(motes[i], (i + .5) * tileSize, tileSize / 2 + 1);
+    }
+
+    // Independent seed keeps the matrix and the halo patterns separate.
+    let seed = 7121;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    document.querySelectorAll('.profiles a').forEach((link, index) => {
+      const canvas = document.createElement('canvas');
+      canvas.className = 'halo';
+      canvas.setAttribute('aria-hidden', 'true');
+      link.prepend(canvas);
+      const main = link.classList.contains('ngplus');
+      const particles = Array.from({ length: main ? 214 : 148 }, (_, i) => ({
+        angle: i * Math.PI * (3 - Math.sqrt(5)) + random() * .32,
+        phase: random(),
+        lifetime: 2.2 + 2.6 * random(),
+        drift: (random() - .5) * .85,
+        start: .24 + .26 * random(),
+        distance: .38 + .69 * random(),
+        glyph: Math.floor(random() * motes.length),
+        size: .127 + .078 * random(),
+        strength: .53 + .47 * random()
+      }));
+      halos.push({ ink: canvas.getContext('2d'), main, particles, phase: index * 2.18 });
+    });
+  }
+
+  function resizeHalos() {
+    const ratio = Math.min(3, devicePixelRatio || 1);
+    const sizes = halos.map(({ ink }) => Math.round(ink.canvas.getBoundingClientRect().width * ratio));
+    halos.forEach(({ ink }, i) => {
+      const side = sizes[i];
+      ink.canvas.width = ink.canvas.height = side;
+      ink.setTransform(side / 3, 0, 0, side / 3, side / 2, side / 2);
+    });
+  }
+
+  function paintHalos() {
+    for (const { ink, main, particles, phase } of halos) {
+      const pulse = Math.sin(haloTime * (1.68 + .19 * Math.cos(phase)) + phase);
+      const energy = main ? 1.49 + .29 * pulse : .84 + .19 * pulse;
+      ink.clearRect(-1.5, -1.5, 3, 3);
+      const radius = (main ? 1.42 : 1.28) + .075 * pulse;
+      ink.globalAlpha = main ? .91 + .09 * pulse : energy * .72;
+      ink.drawImage(glow, -radius, -radius, 2 * radius, 2 * radius);
+      for (const p of particles) {
+        const age = (haloTime / p.lifetime + p.phase) % 1;
+        const r = p.start + p.distance * age ** 1.34;
+        const angle = p.angle + phase + p.drift * age + .12 * haloTime;
+        const twinkle = .72 + .28 * Math.sin(haloTime * 4.3 + p.angle * .59 + p.phase * turn);
+        const opacity = Math.sin(Math.PI * age) ** 1.6 * twinkle * energy * p.strength;
+        if (opacity < .018) continue;
+        const size = p.size * (1.1 - .24 * age);
+        ink.globalAlpha = Math.min(1, opacity);
+        ink.drawImage(sprites, p.glyph * tileSize, 0, tileSize, tileSize,
+          r * Math.cos(angle) - size / 2, r * Math.sin(angle) - size / 2, size, size);
+      }
+    }
   }
 
   function makeRain() {
@@ -155,7 +245,7 @@
   function pointOnOrbit(angle) {
     const x = Math.cos(angle) * orbitWidth;
     const y = Math.sin(angle) * orbitHeight;
-    return { x: orbitX + x, y: orbitY + y - x * .072, depth: Math.sin(angle) };
+    return { x: orbitX + x, y: orbitY + y - x * .035, depth: Math.sin(angle) };
   }
 
   function paintOrbit() {
@@ -170,60 +260,21 @@
     scene.globalAlpha = 1;
   }
 
-  function paintOrbitalEye(orb, kind) {
-    const radius = orbRadius * (1 + orb.depth * .105);
-    const cells = orbRadiusCells;
-    const aimX = pointer ? clamp((pointer.x - orb.x) / (radius * 5), -1, 1) * .31 : .08;
-    const aimY = pointer ? clamp((pointer.y - orb.y) / (radius * 5), -1, 1) * .32 : .19;
-    const irisRadius = .395;
-    orbInk.clearRect(0, 0, orbInk.canvas.width, orbInk.canvas.height);
-
-    for (let y = -cells; y <= cells; y += 1) {
-      for (let x = -cells; x <= cells; x += 1) {
-        const px = x / cells;
-        const py = y / cells;
-        const edge = px * px + py * py;
-        if (edge > 1) continue;
-
-        const lx = px - aimX;
-        const ly = py - aimY;
-        const iris = Math.hypot(lx, ly);
-        const gleam = Math.hypot(lx + .12, ly + .14);
-        const slit = (lx / .10) ** 2 + (ly / .32) ** 2;
-        const light = -px * .36 - py * .72 + Math.sqrt(1 - edge) * .67;
-        const variation = Math.abs(x * 13 + y * 11) % eyeGlyphs.length;
-        let color = light > .72 ? '#fff9ed' : light > .33 ? '#ffdbcf' : '#bd7b94';
-
-        if (edge > .82) color = light > .07 ? '#f1aa68' : '#9f4569';
-        if (iris < irisRadius) color = kind === 0 ? '#ff3d72' : '#ff345a';
-        if (iris < irisRadius && iris > irisRadius * .86) color = '#a91e4d';
-        if (slit < 1) color = '#2e081a';
-        if (gleam < .11) color = '#fff1d4';
-
-        const sx = (cells + x) * cell;
-        const sy = (cells + y) * cell;
-        orbInk.fillStyle = '#000';
-        orbInk.fillRect(sx, sy, cell, cell);
-        orbInk.fillStyle = color;
-        orbInk.fillText(eyeGlyphs[variation], sx + cell * .5, sy + cell * .53);
-      }
-    }
-    scene.drawImage(orbInk.canvas, orb.x - radius, orb.y - radius, radius * 2, radius * 2);
+  function positionSatellites() {
+    satellites.forEach((icon, index) => {
+      const angle = orbitTime + .23 + (index + 1) * Math.PI;
+      const { x, y, depth } = pointOnOrbit(angle);
+      icon.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${1 + depth * .085})`;
+    });
   }
 
   function paintScene() {
     scene.clearRect(0, 0, width, height);
     paintOrbit();
-    const orbitalEyes = [pointOnOrbit(orbitTime + .23), pointOnOrbit(orbitTime + Math.PI + .23)];
-    orbitalEyes.forEach((orb, index) => {
-      if (orb.depth < 0) paintOrbitalEye(orb, index);
-    });
+    positionSatellites();
     scene.drawImage(still.canvas, artLeft, artTop, artSide, artSide);
     const tile = artSide / frame.rows.length;
     scene.drawImage(eyeInk.canvas, artLeft, artTop + tile * eyeTop, artSide, tile * irisInk.height);
-    orbitalEyes.forEach((orb, index) => {
-      if (orb.depth >= 0) paintOrbitalEye(orb, index);
-    });
   }
 
   function resize() {
@@ -238,12 +289,15 @@
     artTop = Math.round(height * (stacked ? .555 : .635) - artSide * .5);
     orbitX = width / 2;
     orbitY = stacked ? artTop - artSide * .082 : height * .148;
-    orbitWidth = artSide * .38;
-    orbitHeight = stacked ? artSide * .05 : height * .098;
-    orbRadius = artSide * (stacked ? .055 : .045);
+    orbitWidth = artSide * (stacked ? .38 : .25);
+    orbitHeight = stacked ? artSide * .05 : height * .097;
+    const iconSize = artSide * (stacked ? .132 : .092);
+    satellites.forEach(icon => { icon.style.width = iconSize + 'px'; });
 
     setCanvas(matrix, rain, width, height);
     setCanvas(figure, scene, width, height);
+    resizeHalos();
+    paintHalos();
     scene.imageSmoothingQuality = 'high';
     const nextFrame = artSide < 540 ? art.small : art.large;
     if (frame !== nextFrame) {
@@ -269,10 +323,7 @@
   window.addEventListener('blur', () => { pointer = null; });
 
   function start() {
-    orbInk.canvas.width = orbInk.canvas.height = (2 * orbRadiusCells + 1) * cell;
-    orbInk.font = `800 ${cell}px ${font}`;
-    orbInk.textAlign = 'center';
-    orbInk.textBaseline = 'middle';
+    prepareHalos();
     window.addEventListener('resize', resize);
     resize();
     requestAnimationFrame(animate);
@@ -290,6 +341,8 @@
 
     if (!motion.matches) {
       orbitTime = (orbitTime + delta * .44) % (Math.PI * 2);
+      haloTime += delta;
+      paintHalos();
       rainElapsed += delta;
       if (rainElapsed >= 1 / 30) {
         paintRain(rainElapsed);
